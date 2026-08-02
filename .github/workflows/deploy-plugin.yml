@@ -1,0 +1,29 @@
+name: Deploy Lite Plugin
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: superpowers-lite-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: github.repository == 'Jac0bXu/superpowers-lite' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, linux, x64, superpowers-lite]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          path: superpowers-lite
+      - name: Deploy merged plugin
+        env:
+          SUPERPOWERS_LITE_REPO: ${{ github.workspace }}/superpowers-lite
+        run: ./scripts/deploy_plugin.sh
+        working-directory: superpowers-lite

@@ -1,0 +1,9 @@
+{
+  "codex_cachebuster": "codex.20260729203421",
+  "commit_sha": "3dcbd5c4b48e02263fbf4a3c01e3fe4f81d584d9",
+  "lite_version": "0.1.0+codex.20260729203421",
+  "release_tag": "v6.2.0",
+  "tracked_channel": "stable",
+  "updated_at": "2026-08-02T01:37:23Z",
+  "upstream_repository": "https://github.com/obra/superpowers.git"
+}

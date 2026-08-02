@@ -1,0 +1,123 @@
+name: Sync Upstream Superpowers
+
+on:
+  schedule:
+    - cron: "37 3 * * *"
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "Upstream channel to check"
+        required: true
+        default: "stable"
+        type: choice
+        options:
+          - stable
+          - main
+      override_model:
+        description: "Safe Codex model override for recovery"
+        required: false
+        type: string
+      override_effort:
+        description: "Safe Codex reasoning effort override for recovery"
+        required: false
+        type: string
+
+concurrency:
+  group: superpowers-lite-upstream-sync
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  detect:
+    name: Detect Upstream Release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      changed: ${{ steps.detect.outputs.changed }}
+      duplicate: ${{ steps.detect.outputs.duplicate }}
+      old_tag: ${{ steps.detect.outputs.old_tag }}
+      old_sha: ${{ steps.detect.outputs.old_sha }}
+      new_tag: ${{ steps.detect.outputs.new_tag }}
+      new_sha: ${{ steps.detect.outputs.new_sha }}
+      branch: ${{ steps.detect.outputs.branch }}
+      release_notes_b64: ${{ steps.detect.outputs.release_notes_b64 }}
+      pr_url: ${{ steps.detect.outputs.pr_url }}
+      reason: ${{ steps.detect.outputs.reason }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: detect
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          channel="${{ inputs.channel || 'stable' }}"
+          python3 scripts/upstream_sync.py detect \
+            --lock-file upstream.lock.json \
+            --channel "$channel" \
+            --github-output
+
+  update:
+    name: Merge Upstream On XPS
+    needs: detect
+    if: github.repository == 'Jac0bXu/superpowers-lite' && github.ref == 'refs/heads/main' && needs.detect.outputs.changed == 'true' && needs.detect.outputs.duplicate != 'true'
+    runs-on: [self-hosted, linux, x64, superpowers-lite]
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Configure upstream
+        run: |
+          git remote add upstream https://github.com/obra/superpowers.git || git remote set-url upstream https://github.com/obra/superpowers.git
+          git fetch upstream --tags
+      - name: Validate upstream SHA
+        env:
+          NEW_TAG: ${{ needs.detect.outputs.new_tag }}
+          NEW_SHA: ${{ needs.detect.outputs.new_sha }}
+        run: |
+          if [[ "$NEW_TAG" = "main" ]]; then
+            resolved="$(git rev-parse upstream/main)"
+          else
+            resolved="$(git rev-parse "$NEW_TAG^{commit}")"
+          fi
+          test "$resolved" = "$NEW_SHA"
+      - name: Decode release notes
+        run: |
+          python3 - <<'PY'
+          import base64
+          import os
+          from pathlib import Path
+          notes = base64.b64decode(os.environ["RELEASE_NOTES_B64"]).decode("utf-8")
+          Path(os.environ["RUNNER_TEMP"], "release-notes.md").write_text(notes, encoding="utf-8")
+          PY
+        env:
+          RELEASE_NOTES_B64: ${{ needs.detect.outputs.release_notes_b64 }}
+      - name: Run updater
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPDATE_OVERRIDE_MODEL: ${{ inputs.override_model || '' }}
+          UPDATE_OVERRIDE_EFFORT: ${{ inputs.override_effort || '' }}
+        run: |
+          args=()
+          if [[ -n "$UPDATE_OVERRIDE_MODEL" || -n "$UPDATE_OVERRIDE_EFFORT" ]]; then
+            args+=(--override-model "$UPDATE_OVERRIDE_MODEL")
+            args+=(--override-effort "$UPDATE_OVERRIDE_EFFORT")
+          fi
+          python3 scripts/upstream_sync.py update \
+            --old-tag "${{ needs.detect.outputs.old_tag }}" \
+            --old-sha "${{ needs.detect.outputs.old_sha }}" \
+            --new-tag "${{ needs.detect.outputs.new_tag }}" \
+            --new-sha "${{ needs.detect.outputs.new_sha }}" \
+            --release-notes-file "$RUNNER_TEMP/release-notes.md" \
+            --selector-bin scripts/select_codex_model.py \
+            --codex-bin codex \
+            --channel "${{ inputs.channel || 'stable' }}" \
+            --branch "${{ needs.detect.outputs.branch }}" \
+            "${args[@]}"

@@ -1,0 +1,37 @@
+{
+  "name": "superpowers-lite",
+  "version": "0.1.0+codex.20260729203421",
+  "description": "A lower-friction adaptation of Superpowers that keeps engineering workflows without routine plan-approval gates.",
+  "author": {
+    "name": "Local adaptation; based on Superpowers by Jesse Vincent",
+    "url": "https://github.com/obra/superpowers"
+  },
+  "homepage": "https://github.com/obra/superpowers",
+  "repository": "https://github.com/obra/superpowers",
+  "license": "MIT",
+  "keywords": [
+    "debugging",
+    "tdd",
+    "planning",
+    "code-review",
+    "workflow"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Superpowers Lite",
+    "shortDescription": "Engineering discipline without routine plan approvals.",
+    "longDescription": "Keeps Superpowers debugging, TDD, verification, code review, worktree, planning, and execution workflows while removing its universal startup enforcer and automatic design/spec approval ceremony.",
+    "developerName": "Local adaptation",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "defaultPrompt": [
+      "Debug this systematically and verify the fix.",
+      "Implement this without routine plan approval gates.",
+      "Review these changes rigorously."
+    ]
+  }
+}

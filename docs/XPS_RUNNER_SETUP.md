@@ -29,10 +29,11 @@ cd /home/ubuntu/actions-runner-superpowers-lite
   --token <short-lived-token-from-github> \
   --labels superpowers-lite \
   --name xps-superpowers-lite \
-  --work /home/ubuntu/actions-runner-superpowers-lite/_work
+  --work _work
 ```
 
 The runner automatically receives `self-hosted`, `linux`, and `x64`; the custom label is `superpowers-lite`.
+You can also run `scripts/register_xps_runner.sh`, which prompts for the short-lived token with hidden input and passes the same safe labels.
 
 7. Install and start it as a user-owned service:
 
